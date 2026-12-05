@@ -70,15 +70,51 @@ three.js on Cloudflare Workers. 1,850+ commits.
 
 ### Bookkeeping across several companies at once
 
-Custom QuickBooks connectors (MCP servers) built for a business that runs as four related legal entities, each with its own set of books. Claude can work across all four sets of books in one conversation, instead of a bookkeeper signing in and out of each company file in turn. The connectors run on the business's own server and are used on demand, whenever a question or a task comes up.
+A custom multi-company QuickBooks gateway built for a business that runs as four related legal entities, each with its own set of books. The gateway runs Intuit's own QuickBooks connector (MCP server) once per company behind a single secure address, so each company's books appear to Claude as a separate connector. Claude can work across all four sets of books in one conversation, instead of a bookkeeper signing in and out of each company file in turn. It runs in containers on the business's own small cloud server and is used on demand, whenever a question or a task comes up.
 
 - **One connector per company, never a switch.** Which company a request reaches is decided by which connector is called, not by a setting inside the request, so a mistyped value cannot send an entry to the wrong set of books.
-- **Reading and writing are separate connectors.** Each company has a read-only connector and a write connector. An assistant can be given one company's reports without any ability to change that company's books, and write access is granted company by company.
+- **Reading and writing are separate connectors.** Each company has a read-only connector, which is the default, and a separate write connector. An assistant can be given one company's reports without any ability to change that company's books, and write access is granted company by company.
 - **Full read coverage.** Profit and loss, balance sheet, cash flow, trial balance, general ledger, aged receivables and payables, plus lookup and search across every record type, from invoices and bills to journal entries, transfers and attachments.
 - **Create and update, no delete.** The write connectors can create and update records such as invoices, bills, payments, deposits, transfers and journal entries. They have no delete or void tools.
 - **The owner approves every write.** Nothing is posted to any company's books without the owner's yes.
 - **Credentials stay with the connector.** The assistant never sees a QuickBooks login, and the connectors sit behind a Google sign-in.
+- **Locked down at the network.** The server accepts and makes connections only to an allowlist of addresses.
+- **Read the name back.** A standing rule in every finance session: read the company name from the connector before quoting any figure. A connector's label is not proof of which books it is.
 - **Cross-company work is done by the assistant.** It calls each company's connector in turn and combines the results, for example to compare the same vendor or the same month across all of the companies.
+
+### A management dashboard across four sets of books
+
+One private dashboard for the owners of the same four-entity business: an overview, a page per entity, month drill-ins and a combined profit and loss.
+
+- **Figures come from the books.** Data is pulled from all four companies through the gateway above and validated to the cent against QuickBooks.
+- **No public route.** It sits behind the company's sign-in, and the dashboard verifies that sign-in again itself and refuses anything it cannot verify. Four named users.
+- **Plain and strict.** Pages are rendered on the server with no browser code and a strict content security policy.
+
+A Cloudflare Worker. First shipped August 2026, redesigned November 2026.
+
+### An open-items queue for month-end close, with an iPhone app
+
+Bookkeeping stalls on questions only a person can answer. This is one queue for those questions, so a month can close.
+
+- **Three ways in, one database.** A connector for the bookkeeping agent, web pages for four people, and a SwiftUI iPhone app for two of them, distributed through TestFlight.
+- **The agent asks, people answer.** The agent can file, read, resolve and withdraw items. It cannot answer for a person or send its own draft.
+- **The owner releases every question.** Items from the agent arrive as drafts and go out only when the owner releases them.
+- **It never touches the books.** Nothing in the queue writes to QuickBooks.
+- **Tested.** A scripted suite of 49 checks covers the flow.
+
+Live since November 2026. The owner's first real answer came nine seconds after the notification.
+
+### A YouTube revenue pipeline
+
+Per-channel revenue and performance pulled from YouTube's reporting and analytics APIs into a data warehouse, so channel income can be matched to costs in the books. It replaced reading numbers out of the YouTube Studio screens by hand.
+
+- Eight channels, with history back to 2023
+- Backfilled and validated against the accounting ledger
+- Sign-in consent kept internal to the business's own Google organization
+
+### A team chat connector with an allowlist
+
+A Discord bot exposed to Claude as a connector, used to post build status, onboarding instructions and findings to the team's threads. It can post only to an approved list of channels and nowhere else.
 
 ### Contractor invoicing portal for a media business
 
