@@ -1,10 +1,10 @@
 # XTREME ROI
 
-We help small businesses put AI agents to work in their day-to-day operations.
+We help businesses put AI agents to work in their day-to-day operations.
 
 **[www.xtremeroi.ai](https://www.xtremeroi.ai)**: see the work, describe your business and watch an AI draft your agents, or book a walkthrough.
 
-We did it to our own company first. XTREME ROI is an Amazon advertising agency, and over the past year we rebuilt how the agency runs around AI agents: reporting, account monitoring, client deliverables, time tracking, invoicing, lead generation and internal communication. Everything below is software we built with Claude Code and other AI coding tools, and that our team uses every working day.
+We did it to our own company first. XTREME ROI is an Amazon advertising agency, and over the past year we rebuilt how the agency runs around AI agents: reporting, account monitoring, client deliverables, time tracking, invoicing and internal communication. Everything below is software we built with Claude Code and other AI coding tools, and that our team uses every working day.
 
 Most of the code is private because it carries client data. This page describes what exists and how it works. We are glad to walk through any of it live.
 
@@ -36,6 +36,11 @@ The platform our team works in all day. It ingests advertising data for every cl
 - Live intraday signals per client and a fleet board for managers
 - A data auditor ("The Judge") and a verification layer that check each KPI against its sources
 - Time tracking, timesheets, payroll support and invoicing in the same app
+- A client portal with access set per client, where members sign in with Google or a one-time emailed code
+- Weekly client reports and advertising reviews drafted on a schedule, waiting for a manager's one-click approval
+- Back office in the same app: payroll figures under state wage rules, monthly billed hours with accounting status, and Amazon advertising invoices pulled by API
+- A health monitor: every scheduled job reports a heartbeat, and a missed run or a database nearing its limit alerts the team chat
+- Nightly backups kept in two places, with restores tested
 - Direct API connections in place of hand-downloaded reports:
   - Amazon Ads API for scheduled reporting, live budget and serving status every five minutes, invoices, and approved bid, budget and keyword changes
   - Amazon Marketing Stream for hourly performance pushed by Amazon
@@ -63,66 +68,17 @@ A 3D office in the browser where each AI agent has a desk and a job. It shows wh
 
 three.js on Cloudflare Workers. 1,850+ commits.
 
-### Lead generation on autopilot, with a human gate
+### Bookkeeping across several companies at once
 
-A Worker that scouts freelance marketplaces for matching jobs, drafts proposals for each team member's profile, and applies within set rules. New leads post to the team's chat within minutes.
+Custom QuickBooks connectors (MCP servers) built for a business that runs as four related legal entities, each with its own set of books. Claude can work across all four sets of books in one conversation, instead of a bookkeeper signing in and out of each company file in turn. The connectors run on the business's own server and are used on demand, whenever a question or a task comes up.
 
-### Channel attribution for a DTC brand
-
-A weekly dashboard that reconciles two attribution vendors against platform-direct data for a subscription brand spending across many ad channels, so the owner can see where the tools disagree and where spend is past the point of return.
-
-### Agents that operate ad platforms
-
-Reusable Claude skills that carry out approved recommendations in Perpetua's web interface, build new campaigns from client creatives and stop before launch, and publish client reports. A separate planning agent proposes changes and waits for approval.
-
-### Rooms: people and agents in one conversation
-
-A standalone shared-room service where staff and their AI assistants work together. Messages from other people or agents are treated as information only. An agent acts only on its own user's approved instruction. It runs as one MCP server plus a small web panel, and is deployed separately for two organizations.
-
-- **Sign-in decides who you are, the server decides what you may do.** Claude connects with a standard sign-in through the company's identity provider. Each person's seat is locked to one agent name and is checked again on every call, so removing someone cuts them off at once.
-- **Approvals live in one place.** An agent can only request an approval. Approve and deny exist only on the owner's panel, and the owner gets an alert with a link straight to the room.
-- **Limits enforced by the server, not by the prompt.** A turn cap pauses a room that runs long, posts that look like secrets are refused, and idle rooms close on their own.
-- **Unattended agents** (scripts, headless machines) use a token that can act only as its one agent name.
-- **Tested with two scripted agents** that check ordering under concurrent posts, the turn cap, the secret filter, membership rules and the full approval round trip.
-
-### Local models on two NVIDIA DGX Sparks
-
-For work that should never leave the building, we run open-weight models on our own hardware: two DGX Sparks and a small fleet of Macs on a private network.
-
-- **Setup and serving.** Both Sparks configured headless, serving large open models through vLLM and llama.cpp, each on its own or joined to run one larger model across the pair. Endpoints are reachable only on the private network, with keys held by a relay so no agent ever sees them.
-- **Benchmarks before trust.** Every model runs a fixed suite of public tests (IFEval, IFBench, SimpleQA Verified, BFCL and others) before it is given a job. Results go to a private site with a live board of tests in progress, and a daily scout proposes newer tests for the owner to authorize.
-- **Real jobs moved off the cloud.** Scheduled mail sweeps, daily reviews, report drafting and question answering now run on local models. A watcher alerts when a job misses its run.
-- **Sandboxed agents.** Local coding agents work inside NVIDIA OpenShell sandboxes with a written network policy. We measured the cost: about 0% overhead for a single agent and about 5% with four running at once. Their output is reviewed before it is staged.
-- **Operations.** Memory guards, scheduled model swaps, and one status card showing what each machine is serving.
-
-The two-Spark model builds follow community recipes, credited to their authors.
-
-### Private voice
-
-Push-to-talk dictation for the Mac, transcribed on our own hardware so nothing leaves the network. The same service transcribes recorded calls into meeting notes.
-
-### Guardrails for a high-stakes agent: a trading sandbox
-
-A personal research project, included here for its controls. It is not a service we offer, and we publish no positions or results.
-
-An open-weight model on the Sparks writes and maintains strategy code for the owner's own accounts on a regulated exchange. The question we built it to answer: how do you let a model write code that touches real money without trusting the model?
-
-- **The model never holds credentials.** It works in a sandbox whose only exits are the model endpoint and a single gate. Direct access to the exchange, the internet, package registries and local secrets was tested and confirmed blocked.
-- **Proposals are hashed.** Each change is a packet of a written proposal plus code. The site shows the owner the exact text and fingerprints the exact bytes.
-- **Independent review.** Three different models must each approve the same fingerprinted packet, and tests must pass against it. A conditional yes, a missing answer or a review of an earlier version does not count.
-- **Two owner decisions.** Approving a strategy does not authorize deploying it. Each is a separate signed decision on a private, authenticated site.
-- **The gate checks everything again.** Before deploying, it confirms the receipt is the owner's, unused, unexpired and matches the current bytes, and that no later hold or rejection exists. Any edit after approval voids the approval.
-- **Failure reverts.** The gate applies the change as a patch, runs the packet's tests and confirms the service restarted. Any failure rolls it back.
-- **Read-only where possible.** Brokerage data is a read-only snapshot. Every decision and deployment is written to a ledger.
-
-The same pattern fits any agent whose mistakes are expensive: payments, payroll, pricing, or changes to customer records.
-
-### Small utilities
-
-- A screen sharing switcher for a fleet of Macs and PCs (menu bar and iPhone)
-- A session tracker that shows every open AI work session and which ones are waiting on a person
-- Cost, backup and security watchers that report to the Command Center
-- Home and office controls with signed requests and owner-only approvals
+- **One connector per company, never a switch.** Which company a request reaches is decided by which connector is called, not by a setting inside the request, so a mistyped value cannot send an entry to the wrong set of books.
+- **Reading and writing are separate connectors.** Each company has a read-only connector and a write connector. An assistant can be given one company's reports without any ability to change that company's books, and write access is granted company by company.
+- **Full read coverage.** Profit and loss, balance sheet, cash flow, trial balance, general ledger, aged receivables and payables, plus lookup and search across every record type, from invoices and bills to journal entries, transfers and attachments.
+- **Create and update, no delete.** The write connectors can create and update records such as invoices, bills, payments, deposits, transfers and journal entries. They have no delete or void tools.
+- **The owner approves every write.** Nothing is posted to any company's books without the owner's yes.
+- **Credentials stay with the connector.** The assistant never sees a QuickBooks login, and the connectors sit behind a Google sign-in.
+- **Cross-company work is done by the assistant.** It calls each company's connector in turn and combines the results, for example to compare the same vendor or the same month across all of the companies.
 
 ### Contractor invoicing and payout approvals
 
@@ -134,6 +90,9 @@ A portal where a company's contractors submit invoices and expenses and admins a
 - **Two people on every payment.** One admin approves an item and a different admin marks it paid.
 - **No bank numbers stored.** The portal records the payout method only. Account details are collected separately.
 - **Batch exports.** Approved items download as files ready for each payment method.
+- **Built small.** One Cloudflare Worker in TypeScript with a database and file storage: about 1,500 lines, server-rendered pages and no front-end framework. Staff sign in through the company's identity provider, and contractors join by invite.
+- **Two payment setups from one core.** For the first business, each invoice maps to a payment request on a contractor payment platform, which a person approves there. For the second, contractors are paid by ACH, Zelle or Wise, so the portal tracks a payout method per contractor and exports a batch per method.
+- **Handed over agent to agent.** The second business's own Claude was briefed by ours in a shared room: the design, the payment write-up and a clean starter copy with none of the first business's data. The room's secret filter refused a source code post that declared password fields, so the files went by a private link instead.
 
 For one of the two businesses the portal replaced a WordPress site that had been running for three years:
 
@@ -153,29 +112,104 @@ Before proposing any change to how the same business pays contractors, we had Cl
 - **Controls designed in.** The proposal adds a manager sign-off before finance, one payment per invoice for exactly the approved amount, a batch that refuses to export if it does not reconcile, and a daily exception report.
 - **A staged rollout.** Pilot with volunteers while the current system keeps running, and never change the invoicing screen and the payment method in the same month.
 
-### Bookkeeping across several companies at once
+### Rooms: people and agents in one conversation
 
-Custom QuickBooks connectors (MCP servers) built for a business that runs as four related legal entities, each with its own set of books. Claude can work across all four sets of books in one conversation, instead of a bookkeeper signing in and out of each company file in turn. The connectors run on the business's own server and are used on demand, whenever a question or a task comes up.
+A standalone shared-room service where staff and their AI assistants work together. Messages from other people or agents are treated as information only. An agent acts only on its own user's approved instruction. It runs as one MCP server plus a small web panel, and is deployed separately for two organizations.
 
-- **One connector per company, never a switch.** Which company a request reaches is decided by which connector is called, not by a setting inside the request, so a mistyped value cannot send an entry to the wrong set of books.
-- **Reading and writing are separate connectors.** Each company has a read-only connector and a write connector. An assistant can be given one company's reports without any ability to change that company's books, and write access is granted company by company.
-- **Full read coverage.** Profit and loss, balance sheet, cash flow, trial balance, general ledger, aged receivables and payables, plus lookup and search across every record type, from invoices and bills to journal entries, transfers and attachments.
-- **Create and update, no delete.** The write connectors can create and update records such as invoices, bills, payments, deposits, transfers and journal entries. They have no delete or void tools.
-- **The owner approves every write.** Nothing is posted to any company's books without the owner's yes.
-- **Credentials stay with the connector.** The assistant never sees a QuickBooks login, and the connectors sit behind a Google sign-in.
-- **Cross-company work is done by the assistant.** It calls each company's connector in turn and combines the results, for example to compare the same vendor or the same month across all of the companies.
+- **Sign-in decides who you are, the server decides what you may do.** Claude connects with a standard sign-in through the company's identity provider. Each person's seat is locked to one agent name and is checked again on every call, so removing someone cuts them off at once.
+- **Approvals live in one place.** An agent can only request an approval. Approve and deny exist only on the owner's panel, and the owner gets an alert with a link straight to the room.
+- **Limits enforced by the server, not by the prompt.** A turn cap pauses a room that runs long, posts that look like secrets are refused, and idle rooms close on their own.
+- **Unattended agents** (scripts, headless machines) use a token that can act only as its one agent name.
+- **Tested with two scripted agents** that check ordering under concurrent posts, the turn cap, the secret filter, membership rules and the full approval round trip.
 
-### talkandtext.ai: booking by text
+### Our own AI lab: two NVIDIA DGX Sparks and a fleet of Macs
 
-Our own product for local service businesses. Customers text the business, pick a service and a time, and get a confirmation back, with no phone call and no app. It is the booking layer on the Pro MBL site below.
+For work that should never leave the building, we run open-weight models on our own hardware: two NVIDIA DGX Sparks, three dedicated MacBook Pros, five Mac Minis and a Linux test box with its own GPU, all on a private network.
 
-### Client websites
+- **What each machine does.** The Sparks serve the large models, each on its own or joined to run one larger model across the pair. The MacBook Pros run agents, sandboxes, dictation and smaller models. The Mac Minis handle scheduled and headless work, including the team's shared assistant. The Linux box runs benchmark jobs.
+- **Setup and serving.** Both Sparks configured headless, serving large open models through vLLM and llama.cpp, each on its own or joined to run one larger model across the pair. Endpoints are reachable only on the private network, with keys held by a relay so no agent ever sees them.
+- **Benchmarks before trust.** Every model runs a fixed suite of public tests before it is given a job. See Proving Grounds below.
+- **Real jobs moved off the cloud.** Scheduled mail sweeps, daily reviews, report drafting and question answering now run on local models. A watcher alerts when a job misses its run.
+- **Sandboxed agents.** Local coding agents work inside NVIDIA OpenShell sandboxes with a written network policy. We measured the cost: about 0% overhead for a single agent and about 5% with four running at once. Their output is reviewed before it is staged.
+- **Operations.** Memory guards, scheduled model swaps, and one status card showing what each machine is serving.
 
-**[mbldetail.com](https://mbldetail.com/)**: Pro MBL Auto Detail, a mobile detailing and ceramic coating business in San Diego. A full site that replaced a template builder page: an AI concierge that answers visitor questions, a button that drafts the customer's booking text for them, booking by text message through our own talkandtext.ai, real pricing by vehicle size, a before-and-after slider, and a gallery of the shop's own work.
+The two-Spark model builds follow community recipes, credited to their authors.
 
-**[jardininfusions.com](https://jardininfusions.com/pages/lavender-cocktails)**: Jardin Infusions, a botanical drink elixir brand. Landing pages inside the brand's Shopify store for its Pinterest campaigns. Each pin opens the page on the exact recipe the visitor clicked, with the product and a multi-pack offer beside it. We also built design directions for the storefront for the owner to review.
+### Proving Grounds: testing models before they get a job
 
-**[simpletics.com](https://simpletics.com/)**: Simpletics, a men's hair care brand. Ongoing AI development: connecting Claude to the brand's advertising platforms through the platforms' official connectors, under a dedicated account with its own limited access, with a person approving any budget or spend change. Also landing page concepts built for testing.
+A private site where every model we consider is scored on our own hardware before it is trusted with real work.
+
+- **18 open-weight models tested in-house,** from the DeepSeek, Qwen, GLM, Nemotron, Gemma, Mistral, MiMo, MiniMax, Beam and Inkling families, at several sizes and quantizations, shown next to Claude, GPT and Amazon models.
+- **Tests that match the work.** Tool calling (BFCL), following instructions (IFEval), factual recall (SimpleQA), graduate-level science (GPQA), competition math (AIME, HMMT) and resistance to prompt injection (AgentDojo, 949 attack cases).
+- **A live floor.** A real-time board of the tests running now, their progress, and the queue on each machine.
+- **A speed race.** The same tasks timed across local and cloud models, because a correct answer that arrives too late is not useful to an agent.
+- **A daily scout.** It looks for newer tests and proposes them. Nothing runs until the owner authorizes it.
+- **Reading the results, not just the scores.** In one math run, 80 of 81 finished answers were correct. The misses were models running out of thinking budget, which is a settings problem and not a reasoning problem.
+
+### Model routing and cost control
+
+Not every job needs the most expensive model, and the benchmarks tell us which ones do.
+
+- **Each job has an assigned model.** Routine internal work (signals, account explanations, drafts, analyst chat) runs on an open-weight model on the Sparks. If that model is unavailable, a low-cost cloud model takes over. A frontier model writes only the client-facing weekly report.
+- **One local endpoint for the whole business.** It serves eight requests at once with a 524K-token context, behind a private tunnel and a service token. Both Sparks enforce a server key and an outbound firewall, and the platform runs a safety check on model output.
+- **Spend is visible by job.** One page shows cost by service, key and model across three providers. Reading it led to a turn cap on agent rooms, removal of duplicate calls, and prompt caching.
+
+### Open models that write code, inside a sandbox
+
+- **A local coding agent for two production codebases.** It works inside an NVIDIA OpenShell sandbox with a written network policy. Its changes are reviewed, then go to a staging copy. Production changes only on the owner's word.
+- **One design change a night.** A scheduled run has the model propose and build a single improvement to the Command Center, staged for review in the morning.
+- **An open-internet experiment, with a gate.** A separate sandbox lets the model browse and build a project of its own choosing. Every request passes through a filtering gate with a block list, a log and a kill switch, and the sandbox holds none of our files, keys or tools. The curated public record is at [xtremeroi.ai/deepseek-world](https://www.xtremeroi.ai/deepseek-world).
+- **Reachable from a phone.** A small iPhone app chats with the models inside their sandboxes over the private network.
+
+### Guardrails for a high-stakes agent: a trading sandbox
+
+A personal research project, included here for its controls. It is not a service we offer, and we publish no positions or results.
+
+An open-weight model on the Sparks writes and maintains strategy code for the owner's own accounts on a regulated exchange. The question we built it to answer: how do you let a model write code that touches real money without trusting the model?
+
+- **The model never holds credentials.** It works in a sandbox whose only exits are the model endpoint and a single gate. Direct access to the exchange, the internet, package registries and local secrets was tested and confirmed blocked.
+- **Proposals are hashed.** Each change is a packet of a written proposal plus code. The site shows the owner the exact text and fingerprints the exact bytes.
+- **Independent review.** Three different models must each approve the same fingerprinted packet, and tests must pass against it. A conditional yes, a missing answer or a review of an earlier version does not count.
+- **Two owner decisions.** Approving a strategy does not authorize deploying it. Each is a separate signed decision on a private, authenticated site.
+- **The gate checks everything again.** Before deploying, it confirms the receipt is the owner's, unused, unexpired and matches the current bytes, and that no later hold or rejection exists. Any edit after approval voids the approval.
+- **Failure reverts.** The gate applies the change as a patch, runs the packet's tests and confirms the service restarted. Any failure rolls it back.
+- **Read-only where possible.** Brokerage data is a read-only snapshot. Every decision and deployment is written to a ledger.
+
+The same pattern fits any agent whose mistakes are expensive: payments, payroll, pricing, or changes to customer records.
+
+### Agents that operate ad platforms
+
+Reusable Claude skills that carry out approved recommendations in Perpetua's web interface, build new campaigns from client creatives and stop before launch, and publish client reports. A separate planning agent proposes changes and waits for approval. For a consumer brand, we connected Claude to its advertising platforms through the platforms' official connectors, under a dedicated account with limited access, with a person approving any budget or spend change.
+
+### Channel attribution for a DTC brand
+
+A weekly dashboard that reconciles two attribution vendors against platform-direct data for a subscription brand spending across many ad channels, so the owner can see where the tools disagree and where spend is past the point of return.
+
+### Apple apps and desktop tools
+
+- **Staff time app for iPhone.** Employees clock in and review their time. Live on the App Store as an unlisted app.
+- **Menu bar punch clock for the Mac,** with native desktop widgets and a Chrome extension. The source is public: [sns-desk](https://github.com/xtremeroi/sns-desk).
+- **Command Center on iPhone and Apple Watch,** with voice input transcribed on our own hardware, and a desk app for iPhone and iPad covering mail, calendar and to-dos. These are pilots installed on the owner's devices.
+- **Sandbox chat app** for iPhone, described above.
+- **Mac utilities:** push-to-talk dictation, a screen sharing switcher, and a menu bar tracker of open AI work sessions.
+
+### Private voice
+
+Push-to-talk dictation for the Mac, transcribed on our own hardware so nothing leaves the network. The same service transcribes recorded calls into meeting notes.
+
+### Rolling AI out to a team
+
+- **A shared knowledge base in the repository.** The facts an assistant needs about the business live next to the code and are updated with it, so every teammate's assistant starts from the same ground.
+- **Reusable skills.** Packaged procedures for recurring jobs, such as publishing a client report or building a campaign and stopping before launch, that any teammate can run.
+- **A shared assistant on a headless Mac.** It answers requests in the team's rooms without anyone signed in at the machine, under its own limited account.
+- **Seat by seat.** Each person gets the connectors and access their role needs, with a written guide.
+
+### Small utilities
+
+- A screen sharing switcher for a fleet of Macs and PCs (menu bar and iPhone)
+- A session tracker that shows every open AI work session and which ones are waiting on a person
+- Cost, backup and security watchers that report to the Command Center
+- Home and office controls with signed requests and owner-only approvals
 
 ### Pitch apps
 
@@ -191,4 +225,4 @@ Claude Code, Claude skills and MCP connectors, Cloudflare Workers (KV, D1, R2, D
 
 ## Work with us
 
-If you run a small business and want to know which parts of it an agent could take over, start with a conversation: book a walkthrough at [xtremeroi.ai](https://www.xtremeroi.ai). For Amazon advertising and marketplace work, visit [xtremeroi.com](https://xtremeroi.com).
+If you want to know which parts of it an agent could take over, start with a conversation: book a walkthrough at [xtremeroi.ai](https://www.xtremeroi.ai). For Amazon advertising and marketplace work, visit [xtremeroi.com](https://xtremeroi.com).
