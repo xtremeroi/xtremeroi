@@ -80,34 +80,36 @@ Custom QuickBooks connectors (MCP servers) built for a business that runs as fou
 - **Credentials stay with the connector.** The assistant never sees a QuickBooks login, and the connectors sit behind a Google sign-in.
 - **Cross-company work is done by the assistant.** It calls each company's connector in turn and combines the results, for example to compare the same vendor or the same month across all of the companies.
 
-### Contractor invoicing and payout approvals
+### Contractor invoicing portal for a media business
 
-A portal where a company's contractors submit invoices and expenses and admins approve them for payment by ACH, Zelle or Wise. Built for two separate businesses from one design. The portal tracks and approves payouts; the money itself moves through the bank or payment service.
+A portal where a media business's contractors (video editors, artists and others) submit invoices itemized per channel, plus expense claims with receipts. An invoice processor works an admin queue and marks each item paid with the payment platform's reference. The portal never moves money: payment stays a person's click on the payment platform.
 
 - **Invite only.** Admins issue single-use activation codes that expire.
-- **Verified before paid.** A contractor cannot invoice until an admin has their tax form on file and has set them up as a payee.
-- **Changes re-lock the account.** Editing payout details pauses invoicing until an admin verifies them again.
-- **Two people on every payment.** One admin approves an item and a different admin marks it paid.
-- **No bank numbers stored.** The portal records the payout method only. Account details are collected separately.
-- **Batch exports.** Approved items download as files ready for each payment method.
-- **Built small.** One Cloudflare Worker in TypeScript with a database and file storage: about 1,500 lines, server-rendered pages and no front-end framework. Staff sign in through the company's identity provider, and contractors join by invite.
-- **Two payment setups from one core.** For the first business, each invoice maps to a payment request on a contractor payment platform, which a person approves there. For the second, contractors are paid by ACH, Zelle or Wise, so the portal tracks a payout method per contractor and exports a batch per method.
-- **Handed over agent to agent.** The second business's own Claude was briefed by ours in a shared room: the design, the payment write-up and a clean starter copy with none of the first business's data. The room's secret filter refused a source code post that declared password fields, so the files went by a private link instead.
+- **Staff sign-in checked twice.** Staff sign in with Google through the company's identity provider, and the portal verifies that sign-in again itself and refuses anything it cannot verify.
+- **Everything logged.** Every admin action lands in an audit log, and outgoing mail is limited to sending from one shared mailbox.
+- **Built small.** One Cloudflare Worker in TypeScript with a database and file storage, server-rendered pages and almost no browser code.
+- **Changed by asking.** Channels, page copy, users and reports are changed by prompting Claude. There is no admin dashboard to maintain.
 
-For one of the two businesses the portal replaced a WordPress site that had been running for three years:
+It was built to take over from a WordPress site that had been running for three years:
 
 - **Rebuilt, not redesigned.** We inventoried the old site's pages and forms, exported every form and entry through the site's own tools, and rebuilt each page to match, so contractors had nothing new to learn.
-- **History carried over.** 107 contractor accounts, about 1,700 invoices and expenses, and the receipt files moved to the new portal.
+- **History carried over.** 107 contractor accounts, 1,636 invoices with 8,373 line items, 61 expense claims and their receipt files.
 - **Two data bugs found in the migration.** The old form's calculator had corrupted the totals on 156 invoices, and a hidden character in the export had blanked every first name. Both were repaired.
-- **Nothing left to patch.** The old site was three major versions behind with about 20 plugins, next to a payment process. The new one is a single Cloudflare Worker with a database, file storage, hashed passwords, a strict content security policy and an audit log.
-- **A payment trail.** The old site never recorded whether an invoice was paid. Finance now works a queue and marks each item paid with the payment platform's transaction number.
-- **Changed by asking.** Channels, page copy, users and reports are changed by prompting Claude. There is no admin dashboard to maintain.
+- **Less to patch.** The old site was three major versions behind with about 20 plugins, next to a payment process. The new one is a single Worker with hashed passwords, a strict content security policy and an audit log.
+- **Piloted before cutover.** The portal went live in September 2026 and took its first real invoice from a pilot contractor that month. The old site keeps running until the full cutover.
+
+A second business received the design as a starter kit:
+
+- **Adapted on paper first.** Their contractors are paid by ACH, Zelle or Wise, not through a payment platform. The adaptation stores a payout method per contractor and never bank details, has an admin verify each payee, re-checks a payee whenever payout details change, requires one admin to approve and a different admin to mark paid, and exports a batch per payment method.
+- **Handed over agent to agent.** Their own Claude was briefed by ours in a shared room: the design, the payment write-up and a clean copy of the code with none of the first business's data. The room's secret filter refused a source code post that declared password fields, so the files went by a private link instead.
 
 ### Mapping how money moves before changing it
 
 Before proposing any change to how the same business pays contractors, we had Claude trace one invoice through every system it touches: the portal, the contractor payment platform, the bank, the accounting ledger and a reconciliation spreadsheet. Everything was read-only, and the one approval in the walkthrough was clicked by the owner.
 
 - **A written record of the real mechanism.** The old integration turned out to be custom code that nobody had documented. We wrote down exactly what it sent, how payees were matched, and what was never recorded.
+- **What the trace found.** The link to the payment platform is one-way: the platform never reports back that a request was created or paid, so reconciliation was manual each month. Payees were matched on a custom field and not the platform's own user number, which explained a class of mismatches, including three contractors who carried two different IDs across their history.
+- **Nothing sensitive copied.** Values that looked like keys were masked before they left the page, and none were written to the repository or the write-up.
 - **A cost comparison from the business's own records.** A decision deck for the owners compared four ways of paying the same people, using the portal's invoice history, the ledger and the vendor contract, with the contract's exit terms and a risk table.
 - **Controls designed in.** The proposal adds a manager sign-off before finance, one payment per invoice for exactly the approved amount, a batch that refuses to export if it does not reconcile, and a daily exception report.
 - **A staged rollout.** Pilot with volunteers while the current system keeps running, and never change the invoicing screen and the payment method in the same month.
